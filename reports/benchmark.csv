@@ -1,0 +1,4 @@
+model,size_MB,load_s,ram_MB,x_realtime,latency_per_clip_s,WER,CER,n
+PyTorch,484,5.0,-892,0.38,15.27,0.2899,0.1286,100
+CTranslate2 fp32,967,11.8,1516,1.08,10.66,0.2899,0.1287,100
+CTranslate2 int8,245,1.5,350,2.17,5.35,0.284,0.1225,100

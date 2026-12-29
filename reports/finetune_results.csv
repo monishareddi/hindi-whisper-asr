@@ -1,0 +1,2 @@
+model,test_set,normalisation,WER,CER,n,val_WER,lr,train_clips,steps,x_realtime
+whisper-small + LoRA (Kathbath hi),kathbath_hi,indic,0.2393,0.0822,1000,0.1534,0.001,22444,1403,20.1

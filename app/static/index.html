@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hindi speech to text</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 16px; color: #222; }
+  h1 { font-size: 1.5rem; margin-bottom: 4px; }
+  .sub { color: #666; margin-top: 0; }
+  .box { border: 1px solid #ddd; border-radius: 8px; padding: 16px; margin: 16px 0; }
+  button { font-size: 1rem; padding: 10px 18px; border-radius: 6px; border: 1px solid #888; background: #fff; cursor: pointer; }
+  button.rec { background: #c0392b; color: #fff; border-color: #c0392b; }
+  button:disabled { opacity: .5; cursor: default; }
+  #text { font-size: 1.3rem; line-height: 1.7; min-height: 2em; white-space: pre-wrap; }
+  #meta, #status { color: #666; font-size: .9rem; }
+</style>
+</head>
+<body>
+<h1>Hindi speech to text</h1>
+<p class="sub">Whisper-small fine-tuned on Hindi (LoRA), running int8 on CPU.</p>
+
+<div class="box">
+  <button id="rec">Start recording</button>
+  <span id="status"></span>
+  <p>or upload a file (WAV, FLAC, OGG, MP3): <input type="file" id="file" accept="audio/*"></p>
+</div>
+
+<div class="box">
+  <div id="text"></div>
+  <div id="meta"></div>
+</div>
+
+<script>
+const recBtn = document.getElementById("rec");
+const statusEl = document.getElementById("status");
+const textEl = document.getElementById("text");
+const metaEl = document.getElementById("meta");
+let ctx, source, processor, stream, buffers = [];
+
+// record raw samples with the Web Audio API and build a WAV file ourselves,
+// so the server only has to read plain WAV
+async function startRecording() {
+  stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  ctx = new AudioContext();
+  source = ctx.createMediaStreamSource(stream);
+  processor = ctx.createScriptProcessor(4096, 1, 1);
+  buffers = [];
+  processor.onaudioprocess = e => buffers.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+  source.connect(processor);
+  processor.connect(ctx.destination);
+  recBtn.textContent = "Stop";
+  recBtn.classList.add("rec");
+  statusEl.textContent = "recording...";
+}
+
+async function stopRecording() {
+  processor.disconnect(); source.disconnect();
+  stream.getTracks().forEach(t => t.stop());
+  const wav = toWav(buffers, ctx.sampleRate);
+  await ctx.close();
+  recBtn.textContent = "Start recording";
+  recBtn.classList.remove("rec");
+  await send(wav, "recording.wav");
+}
+
+function toWav(chunks, rate) {
+  const n = chunks.reduce((s, c) => s + c.length, 0);
+  const view = new DataView(new ArrayBuffer(44 + n * 2));
+  const str = (o, s) => [...s].forEach((ch, i) => view.setUint8(o + i, ch.charCodeAt(0)));
+  str(0, "RIFF"); view.setUint32(4, 36 + n * 2, true); str(8, "WAVE");
+  str(12, "fmt "); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+  view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+  str(36, "data"); view.setUint32(40, n * 2, true);
+  let o = 44;
+  for (const c of chunks) for (const x of c) { view.setInt16(o, Math.max(-1, Math.min(1, x)) * 0x7fff, true); o += 2; }
+  return new Blob([view], { type: "audio/wav" });
+}
+
+async function send(blob, name) {
+  statusEl.textContent = "transcribing...";
+  recBtn.disabled = true;
+  const form = new FormData();
+  form.append("file", blob, name);
+  try {
+    const res = await fetch("/transcribe", { method: "POST", body: form });
+    const out = await res.json();
+    if (!res.ok) throw new Error(out.detail || res.statusText);
+    textEl.textContent = out.text || "(no speech recognised)";
+    metaEl.textContent = `${out.duration_s} s of audio, transcribed in ${out.processing_s} s (${out.x_realtime}x real time)`;
+    statusEl.textContent = "";
+  } catch (err) {
+    statusEl.textContent = "error: " + err.message;
+  } finally {
+    recBtn.disabled = false;
+  }
+}
+
+recBtn.onclick = () => (processor && recBtn.classList.contains("rec") ? stopRecording() : startRecording());
+document.getElementById("file").onchange = e => e.target.files[0] && send(e.target.files[0], e.target.files[0].name);
+</script>
+</body>
+</html>

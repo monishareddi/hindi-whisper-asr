@@ -1,0 +1,5 @@
+model,test_set,WER,CER,n
+whisper-small (no fine-tuning),kathbath_hi,0.7194,0.3609,1000
+whisper-small + LoRA (Kathbath hi),kathbath_hi,0.2393,0.0822,1000
+whisper-small (no fine-tuning),fleurs_hi,0.6608,0.3344,417
+whisper-small + LoRA (Kathbath hi),fleurs_hi,0.2872,0.1255,417

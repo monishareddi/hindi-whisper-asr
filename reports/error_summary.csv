@@ -1,0 +1,6 @@
+,baseline,fine-tuned
+perfect clips,0.0,0.139
+clips with WER > 100%,53.0,2.0
+repetition loops,40.0,0.0
+clips improved,,0.955
+clips worse,,0.014

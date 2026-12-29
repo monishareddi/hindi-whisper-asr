@@ -1,0 +1,3 @@
+model,test_set,normalisation,WER,CER,n,x_realtime
+whisper-small (no fine-tuning),fleurs_hi,indic,0.6608,0.3344,417,48.7
+whisper-small + LoRA (Kathbath hi),fleurs_hi,indic,0.2872,0.1255,417,50.8
